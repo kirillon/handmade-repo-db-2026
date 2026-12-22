@@ -1,0 +1,120 @@
+Sort  (cost=21481.09..21481.60 rows=203 width=249) (actual time=100.291..104.676 rows=203 loops=1)
+  Sort Key: (dense_rank() OVER (?)), a.registration_number
+  Sort Method: quicksort  Memory: 57kB
+  Buffers: shared hit=11522
+  ->  WindowAgg  (cost=21464.20..21473.31 rows=203 width=249) (actual time=100.053..104.560 rows=203 loops=1)
+        Buffers: shared hit=11522
+        ->  Sort  (cost=21464.17..21464.68 rows=203 width=225) (actual time=100.041..104.424 rows=203 loops=1)
+              Sort Key: ((((COALESCE(i.incident_count, '0'::bigint))::numeric * 100.0) / ((count(*)))::numeric)), i.average_severity, (COALESCE(w.downtime_days, '0'::bigint)), (COALESCE((count(*)), '0'::bigint)) DESC
+              Sort Method: quicksort  Memory: 57kB
+              Buffers: shared hit=11522
+              ->  WindowAgg  (cost=21439.26..21456.39 rows=203 width=225) (actual time=99.541..104.277 rows=203 loops=1)
+                    Buffers: shared hit=11522
+                    ->  Incremental Sort  (cost=21439.18..21449.29 rows=203 width=217) (actual time=99.534..104.183 rows=203 loops=1)
+                          Sort Key: a.type_id, ((((COALESCE(i.incident_count, '0'::bigint))::numeric * 100.0) / ((count(*)))::numeric)), (COALESCE(w.downtime_days, '0'::bigint)), (COALESCE((count(*)), '0'::bigint)), (COALESCE((count(*)), '0'::bigint)) DESC
+                          Presorted Key: a.type_id
+                          Full-sort Groups: 3  Sort Method: quicksort  Average Memory: 34kB  Peak Memory: 34kB
+                          Pre-sorted Groups: 3  Sort Method: quicksort  Average Memory: 35kB  Peak Memory: 35kB
+                          Buffers: shared hit=11522
+                          ->  Merge Join  (cost=21435.43..21440.52 rows=203 width=217) (actual time=99.360..103.832 rows=203 loops=1)
+                                Merge Cond: (a.type_id = at.id)
+                                Buffers: shared hit=11522
+                                ->  Sort  (cost=21434.38..21434.88 rows=203 width=164) (actual time=99.340..103.721 rows=203 loops=1)
+                                      Sort Key: a.type_id
+                                      Sort Method: quicksort  Memory: 47kB
+                                      Buffers: shared hit=11521
+                                      ->  Hash Left Join  (cost=21357.89..21426.59 rows=203 width=164) (actual time=98.815..103.653 rows=203 loops=1)
+                                            Hash Cond: (a.id = i.airplane_id)
+                                            Buffers: shared hit=11521
+                                            ->  Merge Left Join  (cost=21298.36..21366.52 rows=203 width=88) (actual time=98.287..103.085 rows=203 loops=1)
+                                                  Merge Cond: (a.id = flight_1.previous_airplane_id)
+                                                  Buffers: shared hit=11492
+                                                  ->  Merge Left Join  (cost=12523.32..12582.00 rows=203 width=80) (actual time=66.017..66.404 rows=203 loops=1)
+                                                        Merge Cond: (a.id = flight.airplane_id)
+                                                        Buffers: shared hit=5731
+                                                        ->  Sort  (cost=92.97..93.48 rows=203 width=40) (actual time=0.613..0.626 rows=203 loops=1)
+                                                              Sort Key: a.id
+                                                              Sort Method: quicksort  Memory: 35kB
+                                                              Buffers: shared hit=28
+                                                              ->  Hash Left Join  (cost=80.62..85.19 rows=203 width=40) (actual time=0.526..0.573 rows=203 loops=1)
+                                                                    Hash Cond: (a.id = w.airplane_id)
+                                                                    Buffers: shared hit=28
+                                                                    ->  Seq Scan on airplane a  (cost=0.00..4.03 rows=203 width=16) (actual time=0.010..0.022 rows=203 loops=1)
+                                                                          Buffers: shared hit=2
+                                                                    ->  Hash  (cost=78.22..78.22 rows=192 width=28) (actual time=0.490..0.492 rows=192 loops=1)
+                                                                          Buckets: 1024  Batches: 1  Memory Usage: 20kB
+                                                                          Buffers: shared hit=26
+                                                                          ->  Subquery Scan on w  (cost=74.38..78.22 rows=192 width=28) (actual time=0.433..0.470 rows=192 loops=1)
+                                                                                Buffers: shared hit=26
+                                                                                ->  HashAggregate  (cost=74.38..76.30 rows=192 width=28) (actual time=0.432..0.454 rows=192 loops=1)
+                                                                                      Group Key: technicalwork.airplane_id
+                                                                                      Batches: 1  Memory Usage: 64kB
+                                                                                      Buffers: shared hit=26
+                                                                                      ->  Seq Scan on technicalwork  (cost=0.00..46.45 rows=1596 width=20) (actual time=0.005..0.165 rows=1596 loops=1)
+                                                                                            Filter: (status <> 'отменена'::work_status)
+                                                                                            Rows Removed by Filter: 40
+                                                                                            Buffers: shared hit=26
+                                                        ->  Finalize GroupAggregate  (cost=12430.34..12483.51 rows=200 width=44) (actual time=65.399..65.721 rows=202 loops=1)
+                                                              Group Key: flight.airplane_id
+                                                              Buffers: shared hit=5703
+                                                              ->  Gather Merge  (cost=12430.34..12477.01 rows=400 width=44) (actual time=65.385..65.529 rows=506 loops=1)
+                                                                    Workers Planned: 2
+                                                                    Workers Launched: 2
+                                                                    Buffers: shared hit=5703
+                                                                    ->  Sort  (cost=11430.32..11430.82 rows=200 width=44) (actual time=43.803..43.817 rows=169 loops=3)
+                                                                          Sort Key: flight.airplane_id
+                                                                          Sort Method: quicksort  Memory: 45kB
+                                                                          Buffers: shared hit=5703
+                                                                          Worker 0:  Sort Method: quicksort  Memory: 39kB
+                                                                          Worker 1:  Sort Method: quicksort  Memory: 39kB
+                                                                          ->  Partial HashAggregate  (cost=11420.17..11422.67 rows=200 width=44) (actual time=43.668..43.735 rows=169 loops=3)
+                                                                                Group Key: flight.airplane_id
+                                                                                Batches: 1  Memory Usage: 160kB
+                                                                                Buffers: shared hit=5689
+                                                                                Worker 0:  Batches: 1  Memory Usage: 96kB
+                                                                                Worker 1:  Batches: 1  Memory Usage: 96kB
+                                                                                ->  Parallel Seq Scan on flight  (cost=0.00..8294.22 rows=208397 width=20) (actual time=0.016..20.784 rows=166707 loops=3)
+                                                                                      Filter: (status <> 'отменен'::flight_status)
+                                                                                      Rows Removed by Filter: 27
+                                                                                      Buffers: shared hit=5689
+                                                  ->  Finalize GroupAggregate  (cost=8775.04..8783.34 rows=30 width=12) (actual time=32.264..36.643 rows=78 loops=1)
+                                                        Group Key: flight_1.previous_airplane_id
+                                                        Buffers: shared hit=5761
+                                                        ->  Gather Merge  (cost=8775.04..8782.74 rows=60 width=12) (actual time=32.249..36.589 rows=78 loops=1)
+                                                              Workers Planned: 2
+                                                              Workers Launched: 2
+                                                              Buffers: shared hit=5761
+                                                              ->  Partial GroupAggregate  (cost=7775.02..7775.79 rows=30 width=12) (actual time=11.313..11.326 rows=26 loops=3)
+                                                                    Group Key: flight_1.previous_airplane_id
+                                                                    Buffers: shared hit=5761
+                                                                    ->  Sort  (cost=7775.02..7775.18 rows=62 width=4) (actual time=11.306..11.309 rows=59 loops=3)
+                                                                          Sort Key: flight_1.previous_airplane_id
+                                                                          Sort Method: quicksort  Memory: 25kB
+                                                                          Buffers: shared hit=5761
+                                                                          Worker 0:  Sort Method: quicksort  Memory: 25kB
+                                                                          Worker 1:  Sort Method: quicksort  Memory: 25kB
+                                                                          ->  Parallel Seq Scan on flight flight_1  (cost=0.00..7773.18 rows=62 width=4) (actual time=0.681..11.228 rows=59 loops=3)
+                                                                                Filter: (previous_airplane_id IS NOT NULL)
+                                                                                Rows Removed by Filter: 166675
+                                                                                Buffers: shared hit=5689
+                                            ->  Hash  (cost=57.13..57.13 rows=192 width=80) (actual time=0.512..0.515 rows=192 loops=1)
+                                                  Buckets: 1024  Batches: 1  Memory Usage: 21kB
+                                                  Buffers: shared hit=29
+                                                  ->  Subquery Scan on i  (cost=52.33..57.13 rows=192 width=80) (actual time=0.401..0.487 rows=192 loops=1)
+                                                        Buffers: shared hit=29
+                                                        ->  HashAggregate  (cost=52.33..55.21 rows=192 width=80) (actual time=0.400..0.469 rows=192 loops=1)
+                                                              Group Key: incident.airplane_id
+                                                              Batches: 1  Memory Usage: 160kB
+                                                              Buffers: shared hit=29
+                                                              ->  Seq Scan on incident  (cost=0.00..39.37 rows=1037 width=13) (actual time=0.010..0.109 rows=1037 loops=1)
+                                                                    Buffers: shared hit=29
+                                ->  Sort  (cost=1.05..1.06 rows=3 width=9) (actual time=0.014..0.015 rows=3 loops=1)
+                                      Sort Key: at.id
+                                      Sort Method: quicksort  Memory: 25kB
+                                      Buffers: shared hit=1
+                                      ->  Seq Scan on airplanetype at  (cost=0.00..1.03 rows=3 width=9) (actual time=0.005..0.006 rows=3 loops=1)
+                                            Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.921 ms
+Execution Time: 104.845 ms

@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:17
+    env_file:
+      - .env
+    environment:
+      PSQLRC: /etc/psqlrc-lab4
+    configs:
+      - source: psqlrc
+        target: /etc/psqlrc-lab4
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  lab6-init:
+    image: postgres:17
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../lab6:/lab6:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        export PGPASSWORD="$${POSTGRES_PASSWORD}"
+        exec psql -h db -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}" \
+          -v ON_ERROR_STOP=1 --single-transaction \
+          -f /lab6/trigger_1.sql -f /lab6/trigger_2.sql \
+          -f /lab6/procedure_1.sql -f /lab6/procedure_2.sql
+
+configs:
+  psqlrc:
+    content: |
+      \set ON_ERROR_STOP on
+
+volumes:
+  postgres_data:

@@ -1,0 +1,111 @@
+Sort  (cost=1751053.59..1751063.41 rows=3927 width=278) (actual time=6850.283..6850.545 rows=36 loops=1)
+  Sort Key: (avg((((COALESCE(t.ticket_count, '0'::bigint))::numeric * 100.0) / (at.capacity)::numeric))) DESC, (sum(COALESCE(t.revenue, '0'::bigint))) DESC
+  Sort Method: quicksort  Memory: 30kB
+  Buffers: shared hit=162755 read=345359, temp read=23651 written=23675
+  ->  Finalize GroupAggregate  (cost=1729120.66..1750819.16 rows=3927 width=278) (actual time=6775.004..6850.506 rows=36 loops=1)
+        Group Key: departure.id, arrival.id
+        Filter: ((count(*) >= 1) AND (avg((((COALESCE(t.ticket_count, '0'::bigint))::numeric * 100.0) / (at.capacity)::numeric)) >= '5'::numeric))
+        Rows Removed by Filter: 1
+        Buffers: shared hit=162755 read=345359, temp read=23651 written=23675
+        ->  Gather Merge  (cost=1729120.66..1747019.68 rows=70688 width=278) (actual time=6773.281..6850.185 rows=109 loops=1)
+              Workers Planned: 2
+              Workers Launched: 2
+              Buffers: shared hit=162755 read=345359, temp read=23651 written=23675
+              ->  Partial GroupAggregate  (cost=1728120.63..1737860.51 rows=35344 width=278) (actual time=6673.977..6744.574 rows=36 loops=3)
+                    Group Key: departure.id, arrival.id
+                    Buffers: shared hit=162755 read=345359, temp read=23651 written=23675
+                    ->  Sort  (cost=1728120.63..1728641.59 rows=208383 width=130) (actual time=6672.340..6692.900 rows=166707 loops=3)
+                          Sort Key: departure.id, arrival.id
+                          Sort Method: external merge  Disk: 21904kB
+                          Buffers: shared hit=162755 read=345359, temp read=23651 written=23675
+                          Worker 0:  Sort Method: external merge  Disk: 21824kB
+                          Worker 1:  Sort Method: external merge  Disk: 21024kB
+                          ->  Hash Join  (cost=1683081.08..1695466.16 rows=208383 width=130) (actual time=6399.706..6608.909 rows=166707 loops=3)
+                                Hash Cond: (f.arrival_airport_id = arrival.id)
+                                Buffers: shared hit=162747 read=345359, temp read=15557 written=15563
+                                ->  Hash Join  (cost=1683073.85..1694899.60 rows=208383 width=111) (actual time=5928.776..6119.888 rows=166707 loops=3)
+                                      Hash Cond: (f.departure_airport_id = departure.id)
+                                      Buffers: shared hit=162742 read=345355, temp read=15557 written=15563
+                                      ->  Hash Left Join  (cost=1683066.62..1694333.04 rows=208383 width=92) (actual time=5928.712..6101.835 rows=166707 loops=3)
+                                            Hash Cond: (f.id = t.flight_id)
+                                            Buffers: shared hit=162733 read=345355, temp read=15557 written=15563
+                                            ->  Hash Left Join  (cost=68455.97..79175.38 rows=208383 width=72) (actual time=205.052..264.702 rows=166707 loops=3)
+                                                  Hash Cond: (f.id = b.flight_id)
+                                                  Buffers: shared hit=15439 read=15644, temp read=1728 written=1734
+                                                  ->  Hash Join  (cost=7.64..10180.04 rows=208383 width=32) (actual time=0.104..43.035 rows=166707 loops=3)
+                                                        Hash Cond: (a.type_id = at.id)
+                                                        Buffers: shared hit=11 read=5687
+                                                        ->  Hash Join  (cost=6.57..8859.22 rows=208383 width=32) (actual time=0.071..28.363 rows=166707 loops=3)
+                                                              Hash Cond: (f.airplane_id = a.id)
+                                                              Buffers: shared hit=8 read=5687
+                                                              ->  Parallel Seq Scan on flight f  (cost=0.00..8294.22 rows=208383 width=32) (actual time=0.021..12.828 rows=166707 loops=3)
+                                                                    Filter: (status <> 'отменен'::flight_status)
+                                                                    Rows Removed by Filter: 27
+                                                                    Buffers: shared hit=2 read=5687
+                                                              ->  Hash  (cost=4.03..4.03 rows=203 width=8) (actual time=0.041..0.043 rows=203 loops=3)
+                                                                    Buckets: 1024  Batches: 1  Memory Usage: 16kB
+                                                                    Buffers: shared hit=6
+                                                                    ->  Seq Scan on airplane a  (cost=0.00..4.03 rows=203 width=8) (actual time=0.010..0.021 rows=203 loops=3)
+                                                                          Buffers: shared hit=6
+                                                        ->  Hash  (cost=1.03..1.03 rows=3 width=8) (actual time=0.025..0.027 rows=3 loops=3)
+                                                              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                              Buffers: shared hit=3
+                                                              ->  Seq Scan on airplanetype at  (cost=0.00..1.03 rows=3 width=8) (actual time=0.022..0.023 rows=3 loops=3)
+                                                                    Buffers: shared hit=3
+                                                  ->  Hash  (cost=67854.64..67854.64 rows=47495 width=44) (actual time=204.640..204.647 rows=2209 loops=3)
+                                                        Buckets: 65536  Batches: 1  Memory Usage: 625kB
+                                                        Buffers: shared hit=15428 read=9957, temp read=1728 written=1734
+                                                        ->  Subquery Scan on b  (cost=64706.06..67854.64 rows=47495 width=44) (actual time=203.227..204.098 rows=2209 loops=3)
+                                                              Buffers: shared hit=15428 read=9957, temp read=1728 written=1734
+                                                              ->  HashAggregate  (cost=64706.06..67379.69 rows=47495 width=44) (actual time=203.223..203.963 rows=2209 loops=3)
+                                                                    Group Key: t_1.flight_id
+                                                                    Planned Partitions: 4  Batches: 1  Memory Usage: 1809kB
+                                                                    Buffers: shared hit=15428 read=9957, temp read=1728 written=1734
+                                                                    Worker 0:  Batches: 1  Memory Usage: 1809kB
+                                                                    Worker 1:  Batches: 1  Memory Usage: 1809kB
+                                                                    ->  Merge Join  (cost=26460.60..50529.11 rows=212987 width=10) (actual time=40.714..178.057 rows=213300 loops=3)
+                                                                          Merge Cond: (t_1.id = b_1.ticket_id)
+                                                                          Buffers: shared hit=15428 read=9957, temp read=1728 written=1734
+                                                                          ->  Index Scan using ticket_pkey on ticket t_1  (cost=0.44..1593254.28 rows=39941380 width=8) (actual time=0.029..62.398 rows=428351 loops=3)
+                                                                                Filter: (status = 'действителен'::ticket_status)
+                                                                                Rows Removed by Filter: 43966
+                                                                                Buffers: shared hit=13327 read=6658
+                                                                          ->  Materialize  (cost=26459.74..27526.24 rows=213300 width=10) (actual time=40.647..70.984 rows=213300 loops=3)
+                                                                                Buffers: shared hit=2101 read=3299, temp read=1728 written=1734
+                                                                                ->  Sort  (cost=26459.74..26992.99 rows=213300 width=10) (actual time=40.641..54.912 rows=213300 loops=3)
+                                                                                      Sort Key: b_1.ticket_id
+                                                                                      Sort Method: external merge  Disk: 4608kB
+                                                                                      Buffers: shared hit=2101 read=3299, temp read=1728 written=1734
+                                                                                      Worker 0:  Sort Method: external merge  Disk: 4608kB
+                                                                                      Worker 1:  Sort Method: external merge  Disk: 4608kB
+                                                                                      ->  Seq Scan on baggage b_1  (cost=0.00..3933.00 rows=213300 width=10) (actual time=0.013..15.270 rows=213300 loops=3)
+                                                                                            Buffers: shared hit=2101 read=3299
+                                            ->  Hash  (cost=1614016.96..1614016.96 rows=47495 width=28) (actual time=5723.429..5723.431 rows=500122 loops=3)
+                                                  Buckets: 131072 (originally 65536)  Batches: 8 (originally 1)  Memory Usage: 7169kB
+                                                  Buffers: shared hit=147294 read=329711, temp written=7683
+                                                  ->  Subquery Scan on t  (cost=0.56..1614016.96 rows=47495 width=28) (actual time=0.071..5600.925 rows=500122 loops=3)
+                                                        Buffers: shared hit=147294 read=329711
+                                                        ->  GroupAggregate  (cost=0.56..1613542.01 rows=47495 width=28) (actual time=0.069..5567.824 rows=500122 loops=3)
+                                                              Group Key: ticket.flight_id
+                                                              Buffers: shared hit=147294 read=329711
+                                                              ->  Index Only Scan using lab7_ticket_valid_idx on ticket  (cost=0.56..1213653.26 rows=39941380 width=12) (actual time=0.046..3585.787 rows=39956034 loops=3)
+                                                                    Heap Fetches: 0
+                                                                    Buffers: shared hit=147294 read=329711
+                                      ->  Hash  (cost=4.88..4.88 rows=188 width=23) (actual time=0.044..0.045 rows=188 loops=3)
+                                            Buckets: 1024  Batches: 1  Memory Usage: 19kB
+                                            Buffers: shared hit=9
+                                            ->  Seq Scan on airport departure  (cost=0.00..4.88 rows=188 width=23) (actual time=0.013..0.024 rows=188 loops=3)
+                                                  Buffers: shared hit=9
+                                ->  Hash  (cost=4.88..4.88 rows=188 width=23) (actual time=470.910..470.911 rows=188 loops=3)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 19kB
+                                      Buffers: shared hit=5 read=4
+                                      ->  Seq Scan on airport arrival  (cost=0.00..4.88 rows=188 width=23) (actual time=470.828..470.862 rows=188 loops=3)
+                                            Buffers: shared hit=5 read=4
+Planning:
+  Buffers: shared hit=5 read=11
+Planning Time: 2.991 ms
+JIT:
+  Functions: 226
+  Options: Inlining true, Optimization true, Expressions true, Deforming true
+  Timing: Generation 12.478 ms (Deform 5.388 ms), Inlining 210.585 ms, Optimization 714.061 ms, Emission 488.340 ms, Total 1425.463 ms
+Execution Time: 6857.840 ms
